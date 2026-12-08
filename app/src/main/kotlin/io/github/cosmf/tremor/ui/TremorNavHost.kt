@@ -14,6 +14,7 @@ import io.github.cosmf.tremor.ui.detail.QuakeDetailScreen
 import io.github.cosmf.tremor.ui.detail.QuakeDetailViewModel
 import io.github.cosmf.tremor.ui.list.QuakeListScreen
 import io.github.cosmf.tremor.ui.list.QuakeListViewModel
+import io.github.cosmf.tremor.ui.permission.NotificationPermissionBanner
 import kotlinx.serialization.Serializable
 
 /** Type-safe routes: the list, and a detail screen that carries the id of the quake it shows. */
@@ -46,6 +47,7 @@ fun TremorNavHost() {
                 onMinMagnitudeChange = viewModel::setMinMagnitude,
                 onRefresh = viewModel::refresh,
                 onQuakeClick = { id -> navController.navigate(QuakeDetailRoute(id)) },
+                banner = { NotificationPermissionBanner() },
             )
         }
         composable<QuakeDetailRoute> { entry ->
