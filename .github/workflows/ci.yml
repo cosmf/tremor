@@ -1,7 +1,8 @@
 # Continuous integration for Tremor (Lab 9).
 # GitHub runs this on every pull request and on every push to main. main is protected: a pull request
 # can merge only when these checks pass, so a change that breaks a test, trips lint or breaks the release
-# build cannot land. Action versions as in the course labs (verified Aug 2026).
+# build cannot land. Each job first downloads the build's plugins, retrying a download that fails
+# (.github/scripts/resolve-build.sh). Action versions as in the course labs (verified Aug 2026).
 name: CI
 
 on:
@@ -26,6 +27,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Download the build's plugins (retried)
+        run: .github/scripts/resolve-build.sh testDebugUnitTest lintDebug
       - name: JVM unit tests
         run: ./gradlew testDebugUnitTest
       - name: Android lint
@@ -50,6 +53,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Download the build's plugins (retried)
+        run: .github/scripts/resolve-build.sh connectedDebugAndroidTest
       - name: Let the emulator use hardware acceleration (KVM)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -80,5 +85,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Download the build's plugins (retried)
+        run: .github/scripts/resolve-build.sh assembleRelease
       - name: Assemble release
         run: ./gradlew assembleRelease

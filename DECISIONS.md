@@ -176,6 +176,10 @@ on where Tremor's data and computation live.
   - The network. The detail screen's UI test loads a real map tile. If the tile server cannot be
     reached, the map shows its offline message, and the test, which checks the attribution, still passes.
   - Emulators that fail to boot.
+  - Downloads on fresh runners. Twice in the first 21 jobs, Gradle could not download a plugin ("Plugin
+    [id: ...] was not found") and the job passed on a re-run. Each job now configures the build first
+    and retries that up to three times, 30 s apart (`.github/scripts/resolve-build.sh`). A flaky download
+    no longer fails the gate; a real error still does.
   - Library defaults that break on newer Android. The Espresso that the Compose UI tests bring in fails
     on API 37 (`InputManager.getInstance`); it was caught on the local API 37 emulator, not on CI's API 35.
 - **What would change my mind?** If the instrumented job grew slow or flaky, it would run only on merges
