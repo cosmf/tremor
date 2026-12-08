@@ -6,6 +6,6 @@ import android.app.Application
 class TremorApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        AppContainer.init()
+        AppContainer.init(this)
     }
 }
