@@ -36,6 +36,7 @@ fun QuakeListScreen(
     onMinMagnitudeChange: (Double) -> Unit,
     onRefresh: () -> Unit,
     onQuakeClick: (String) -> Unit,
+    onOpenShakeMeter: () -> Unit = {},
     modifier: Modifier = Modifier,
     banner: @Composable () -> Unit = {},
 ) {
@@ -45,6 +46,7 @@ fun QuakeListScreen(
             TopAppBar(
                 title = { Text("Tremor") },
                 actions = {
+                    TextButton(onClick = onOpenShakeMeter) { Text("Meter") }
                     TextButton(onClick = onRefresh, enabled = !state.isRefreshing) { Text("Refresh") }
                 },
             )

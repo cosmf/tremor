@@ -10,6 +10,9 @@
          granted at install time. Tremor works fully without it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The shake meter uses the accelerometer when there is one; Tremor installs without it. -->
+    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
+
     <application
         android:name=".TremorApplication"
         android:allowBackup="true"
