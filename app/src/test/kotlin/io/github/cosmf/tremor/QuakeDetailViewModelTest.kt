@@ -24,9 +24,13 @@ class QuakeDetailViewModelTest {
     private val repository = FakeQuakeRepository(listOf(quake("q1", 4.1)))
     private val scheduler = FakeSyncScheduler()
 
+    /** What navigation gives the ViewModel: the route's quakeId, plus any restored draft. */
+    private fun detailHandle(values: Map<String, Any?> = emptyMap()) =
+        SavedStateHandle(values + (QuakeDetailViewModel.KEY_QUAKE_ID to "q1"))
+
     @Test
     fun `shows the stored quake and its reports`() = runTest {
-        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository, scheduler)
+        val viewModel = QuakeDetailViewModel(detailHandle(), repository, scheduler)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         repository.submitReport("q1", Intensity.WEAK, "")
         advanceUntilIdle()
@@ -37,19 +41,19 @@ class QuakeDetailViewModelTest {
 
     @Test
     fun `a half-written report is restored from the SavedStateHandle after process death`() {
-        val handle = SavedStateHandle()
-        val viewModel = QuakeDetailViewModel("q1", handle, repository, scheduler)
+        val handle = detailHandle()
+        val viewModel = QuakeDetailViewModel(handle, repository, scheduler)
         viewModel.selectIntensity(Intensity.MODERATE)
         viewModel.updateComment("windows rattled")
 
         val savedValues = handle.keys().associateWith { handle.get<Any?>(it) }
-        val restored = QuakeDetailViewModel("q1", SavedStateHandle(savedValues), repository, scheduler)
+        val restored = QuakeDetailViewModel(detailHandle(savedValues), repository, scheduler)
         assertEquals(ReportDraft(Intensity.MODERATE, "windows rattled"), restored.draft)
     }
 
     @Test
     fun `submit stores a pending report, clears the draft and asks for an upload`() = runTest {
-        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository, scheduler)
+        val viewModel = QuakeDetailViewModel(detailHandle(), repository, scheduler)
         viewModel.selectIntensity(Intensity.STRONG)
         viewModel.updateComment("  books fell  ")
         viewModel.submit()
@@ -65,7 +69,7 @@ class QuakeDetailViewModelTest {
 
     @Test
     fun `submit without an intensity does nothing`() = runTest {
-        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository, scheduler)
+        val viewModel = QuakeDetailViewModel(detailHandle(), repository, scheduler)
         viewModel.updateComment("no intensity chosen")
         viewModel.submit()
         advanceUntilIdle()

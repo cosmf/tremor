@@ -1,5 +1,7 @@
 package io.github.cosmf.tremor.ui.detail
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,12 +44,15 @@ data class ReportDraft(
  *    while typing, and it is mirrored into the [SavedStateHandle], so a half-written report survives
  *    process death, not just rotation (the Lab 3 prototype lost it on both).
  */
-class QuakeDetailViewModel(
-    private val quakeId: String,
+@HiltViewModel
+class QuakeDetailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: QuakeRepository,
     private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
+
+    /** The route's argument: type-safe navigation puts it in the SavedStateHandle under its name. */
+    private val quakeId: String = checkNotNull(savedStateHandle[KEY_QUAKE_ID]) { "QuakeDetailRoute without a quakeId" }
 
     val uiState: StateFlow<QuakeDetailUiState> = combine(
         repository.observeQuake(quakeId),
@@ -89,6 +94,7 @@ class QuakeDetailViewModel(
     }
 
     companion object {
+        const val KEY_QUAKE_ID = "quakeId"
         const val KEY_INTENSITY = "draftIntensity"
         const val KEY_COMMENT = "draftComment"
         const val MAX_COMMENT_LENGTH = 500

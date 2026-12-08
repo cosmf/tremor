@@ -1,16 +1,34 @@
 package io.github.cosmf.tremor
 
 import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import dagger.hilt.android.HiltAndroidApp
+import io.github.cosmf.tremor.sync.SyncScheduler
+import javax.inject.Inject
 
 /**
- * Builds the dependency container before any screen is shown, and makes sure the periodic background
- * sync is scheduled (idempotent: one unique schedule however often the app starts). Declared in the
- * manifest.
+ * The root of the Hilt graph (@HiltAndroidApp). It also gives WorkManager its configuration, so that
+ * workers are built by the HiltWorkerFactory with their injected dependencies (the manifest removes
+ * WorkManager's default initializer for this). On every start it makes sure the periodic sync is
+ * scheduled; that is idempotent, one unique schedule however often the app starts.
  */
-class TremorApplication : Application() {
+@HiltAndroidApp
+class TremorApplication : Application(), Configuration.Provider {
+
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
+    @Inject
+    lateinit var syncScheduler: SyncScheduler
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
+
     override fun onCreate() {
-        super.onCreate()
-        AppContainer.init(this)
-        AppContainer.syncScheduler.schedulePeriodicSync()
+        super.onCreate() // Hilt injects the fields above here
+        syncScheduler.schedulePeriodicSync()
     }
 }
