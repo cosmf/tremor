@@ -63,6 +63,16 @@ class StaLtaShakeDetectorTest {
     }
 
     @Test
+    fun `a steady vibration becomes the background instead of an endless shake`() {
+        // A washing machine next to the phone: 0.3 m/s² at 10 Hz for five minutes.
+        val readings = run(SignalBuilder().quiet(15.0).shake(300.0, amplitude = 0.3, frequencyHz = 10.0).build())
+
+        assertTrue(readings.any { it.shaking })
+        assertTrue(readings.none { it.completedEvent != null })
+        assertTrue("it must settle", readings.takeLast(60 * 50).none { it.shaking })
+    }
+
+    @Test
     fun `after a reset the next measurement starts from scratch`() {
         val detector = StaLtaShakeDetector()
         run(SignalBuilder().quiet(15.0).shake(2.0, amplitude = 1.0).build(), detector) // stopped mid-shake

@@ -83,6 +83,9 @@ class StaLtaShakeDetector @Inject constructor() : ShakeDetector {
             val tooLong = (sample.timestampNanos - eventStartNanos) / 1e9 > MAX_EVENT_SECONDS
             if (sta < max(DETRIGGER_RATIO * baseline, MIN_LEVEL) || tooLong) {
                 shaking = false
+                // Two minutes of shaking is a machine, not an earthquake: it becomes the background.
+                // Otherwise the frozen long-term average would trigger again on the very next sample.
+                if (tooLong) lta = sta
                 val backAndForth = signChanges.max() >= MIN_SIGN_CHANGES_PER_SECOND * strongSeconds
                 if (!tooLong && strongSeconds >= MIN_STRONG_SECONDS && backAndForth) {
                     completed = ShakeEvent(eventStartNanos, sample.timestampNanos, eventPeak)
