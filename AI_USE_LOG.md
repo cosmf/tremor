@@ -60,3 +60,41 @@ date" when nothing had changed. As code it was correct; as a product it was wron
 such notifications a day would teach people to ignore the one that matters: the confirmation that a report
 written offline got through. The model did not raise this while writing the worker. It came up only when
 the behaviour was reviewed from the user's side, and the rule became "notify only when there is news".
+
+### M3: DI, tests, CI and the integrated concept (Labs 8-10)
+
+M3 was also built on 8 December 2026, in the same Claude Code session, again as one branch and pull
+request per lab. *(agent)* marks a decision the agent took, which I own.
+
+| Date | What I was trying to do | Tool + prompt (short) | What it produced | Accepted / rejected / changed, and why | How I verified it |
+|---|---|---|---|---|---|
+| 2026-12-08 | Lab 9: a CI gate on every pull request | Claude Code: "GitHub Actions on every PR: unit tests and lint, the instrumented tests on an emulator, a release build" | `.github/workflows/ci.yml`: three jobs, Gradle caching, the test and lint reports uploaded when a job fails | *(agent)* Changed the order: the workflow landed first, before Hilt, so every later M3 pull request had to pass it. The emulator job runs API 35 (x86_64, with KVM), a well-trodden image on GitHub's runners, not the app's API 37; that gap is a known limit. | The same Gradle tasks locally; then the checks on every M3 pull request |
+| 2026-12-08 | Lab 8: dependency injection with Hilt | "Replace AppContainer with Hilt, including the WorkManager worker and the ViewModel that takes a route argument" | `di/AppModule.kt` and `BindingsModule`; `@HiltAndroidApp` with `Configuration.Provider` and the `HiltWorkerFactory`; `@HiltWorker` with `@AssistedInject`; `@HiltViewModel` and `hiltViewModel()` | *(agent)* Changed: the scheduler looks up WorkManager when it is used, not in its constructor, which Hilt runs while it is still injecting the application (`DECISIONS.md`, Lab 8). The detail ViewModel reads the earthquake id from `SavedStateHandle`, where Navigation puts the route's arguments, so it needs no assisted factory. WorkManager's default initializer is removed in the manifest, or the Hilt factory would never be used. | All JVM tests green again; the worker test now builds its worker through a `WorkerFactory`; on the emulator the app starts and its periodic sync is scheduled (`dumpsys jobscheduler`) |
+| 2026-12-08 | Lab 9: UI tests for the screens | "Compose UI tests for the list and detail screens, against the stateless screens" | `QuakeListScreenTest` (5 tests) and `QuakeDetailScreenTest` (3, later 4) | Rejected the first run: every Compose test failed on the API 37 emulator with `NoSuchMethodException: android.hardware.input.InputManager.getInstance`, because the Espresso that Compose's test library brings in is too old for API 37. *(agent)* Fixed by pinning `espresso-core` 3.7.0, with a comment saying why. | The UI tests green on the API 37 emulator |
+| 2026-12-08 | Lab 10: an integrated concept that is a real placement decision | "Sensors: detect shaking with the accelerometer, on the phone, behind an interface, testable without a device" | The `ShakeDetector` and `AccelerometerSource` interfaces; `StaLtaShakeDetector`; `IntensityEstimate` (Wald et al., 1999); `SensorManagerAccelerometer`, a `callbackFlow` that unregisters when collection stops; the meter screen and its ViewModel; "Measure with the phone" filling in the report | Rejected twice by its own tests: the first two detectors looked right and never reported a shake (see the closing paragraph). The third passed: a high-pass filter that is never frozen, plus "strong for at least a second" and "swings back and forth". Changed later: a steady vibration kept it "shaking" forever, found while writing `SYSTEMS.md`; after two minutes it now becomes the background. | 7 detector tests on synthetic 50 Hz signals (still, gravity on another axis, a shake, a knock, a tilt, a steady vibration, a reset), 2 intensity tests, 3 ViewModel tests, 3 meter UI tests, and the real sensor on the emulator |
+| 2026-12-08 | Measure the placement instead of asserting it | "What does detecting on the phone cost, against streaming the samples?" | `ShakeDetectorCostTest` on the JVM and a timing test on the device | Accepted. JVM: 33 ns per sample, 5 ms per hour of data. Emulator: about 1.1 µs per sample, 0.2 s per hour. Streaming instead: 20 bytes per sample, 3.6 MB per hour. The emulator is not a phone, and only the bytes were measured, not the radio's energy. | The tests print the numbers; `SYSTEMS.md` uses them |
+| 2026-12-08 | See the meter work without an earthquake | "Shake the emulator" | A loop of `adb emu sensor set acceleration` calls: a ±0.15 m/s² square wave for about six seconds | Accepted: the meter showed "Shaking now", then "Last shake: Weak"; "Use Weak for my report" selected Weak in the form | Emulator screenshots |
+| 2026-12-08 | Meet the stack's "network images: Coil" line | "Tremor has no pictures. Is there an image that is not decoration?" | A map of the region around the epicentre: one OpenStreetMap tile, loaded by Coil through the app's OkHttp client, with a dot on the epicentre | *(agent)* Changed after reading the tile usage policy: every request now carries a Tremor User-Agent (library defaults are not allowed), the map shows the attribution, and nothing is prefetched for offline use, which the policy forbids. Tiles seen once stay in Coil's disk cache. | 4 tile tests on the JVM (the equator, Bucharest, the direction of the dot, the edges of the map); on the emulator in airplane mode, a map seen before still showed and an unseen one said it needs a connection |
+| 2026-12-08 | Write the placement decision | "SYSTEMS.md: one page, in prose, the five questions, with the measured numbers" | `SYSTEMS.md`; the Lab 8-10 sections of `DECISIONS.md` | *(agent)* Changed the code, not only the text: answering "What breaks?" exposed the steady-vibration bug above, fixed before the text was final. | Every number checked against the test that measured it |
+
+### Prompts worth remembering (M3)
+
+- "Test the detector before trusting it: a still phone, a knock, a tilt, a real shake." Synthetic signals
+  with a known answer rejected two detectors that looked right.
+- "Where does this run, and what number would make you move it?" It turned the placement into two
+  measurements: nanoseconds per sample on the phone against megabytes per hour on the radio.
+- "Read the tile server's policy before using it." It gave three rules the code would otherwise have
+  broken: a User-Agent of our own, the attribution, no prefetching.
+
+### Closing: one thing AI got wrong, or could not tell me, on this project
+
+The shake detector is where AI was most confidently wrong. Its first two versions were textbook STA/LTA
+code, explained fluently and plausible on review, and neither ever reported a shake. The first froze its
+estimate of gravity when a trigger began and started its long-term average at zero, so an event never
+ended. The second estimated gravity from the samples just before the trigger, which already held the
+start of the shaking, and that small offset (about 0.026 m/s²) kept it triggered after the shaking
+stopped. Reading the code caught neither; signals with a known answer caught both, in seconds. What no
+tool in this project could tell me is whether the final detector is right for a real earthquake. Its tests
+are synthetic, and no recording of a real one has been played through it, so its thresholds are reasoned,
+not validated. That is the honest limit of what Tremor says about intensity, and why the user confirms it.
+The next test would be a strong-motion record of a Vrancea earthquake.

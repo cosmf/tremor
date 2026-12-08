@@ -1,8 +1,9 @@
-# Tremor: M2 design decisions
+# Tremor: design decisions
 
-Each lab's project milestone asks one systems question. Each answer below works through the course's five
-questions: What binds? · What will you do? · What are you giving up? · What breaks? · What would change your
-mind?
+Each lab's project milestone asks one systems question: Labs 4 to 7 are M2, Labs 8 to 10 are M3. Each
+answer below works through the course's five questions: What binds? · What will you do? · What are you
+giving up? · What breaks? · What would change your mind? [`SYSTEMS.md`](SYSTEMS.md) is the one-page note
+on where Tremor's data and computation live.
 
 ## Lab 4, architecture: the shape of the UI state
 
@@ -126,3 +127,61 @@ mind?
     EMSC's WebSocket feed) instead of polling.
   - Users on metered connections could get an "unmetered only" option for the periodic refresh
     (`NetworkType.UNMETERED`), but never for reports.
+
+## Lab 8, dependency injection: what did injecting the dependencies make easier to test or change?
+
+- **What binds?**
+  - The ViewModels, the repository and the sync worker need the same database, APIs and scheduler.
+  - WorkManager, not my code, constructs the worker.
+  - Every piece needs a fake in the tests.
+- **What will I do?**
+  - Hilt. `di/AppModule.kt` provides what Hilt cannot construct by itself: Room, OkHttp, the two
+    Retrofit APIs and the repository. `BindingsModule` binds the interfaces: `SyncScheduler`,
+    `AccelerometerSource` and `ShakeDetector`.
+  - The ViewModels are `@HiltViewModel`. The detail screen reads its `quakeId` from the
+    `SavedStateHandle` that navigation fills from the route.
+  - The worker is a `@HiltWorker` with `@AssistedInject`, built by the `HiltWorkerFactory` that
+    `TremorApplication` gives WorkManager.
+- **What did it make easier?**
+  - The worker test passes its repository in through a `WorkerFactory` instead of swapping a global.
+  - The ViewModel tests construct each ViewModel with fakes.
+  - The integrated concept's placement decision is a single `@Binds` line.
+  - Retrofit and Coil share one injected OkHttp client, so one interceptor gives every request
+    Tremor's User-Agent, which the map tile servers require.
+- **What am I giving up?** Build time (KSP generates the graph), a framework to understand, and compile
+  errors that are sometimes cryptic.
+- **What breaks?** The order of initialization. Hilt builds the sync scheduler while it is still
+  injecting `TremorApplication`. If the scheduler looked up WorkManager in its constructor, WorkManager
+  could ask the application for its configuration before the `HiltWorkerFactory` field was set, and the
+  app would crash at start. So the scheduler looks WorkManager up only when it is used.
+- **What would change my mind?** A small app can stay with a hand-written container, as M2 did. An app
+  split into modules would get one Hilt module per feature.
+
+## Lab 9, testing and CI: which tests belong in the fast gate, and why?
+
+- **What binds?** A pull request should get its answer in minutes. Instrumented tests need an emulator,
+  which takes minutes to boot on a CI runner and fails more often for reasons unrelated to the change.
+- **What will I do?** Three jobs in `.github/workflows/ci.yml`, all required on `main`:
+  - **The fast gate, "Unit tests and lint":** the 39 JVM tests and Android lint. That is everything that
+    needs no Android at runtime: ViewModels with fakes, the repository with a fake DAO and API, the JSON
+    mapping, the detector on synthetic signals, the intensity estimate and the map tile arithmetic.
+  - **"Instrumented tests":** the 21 tests that need a device, on an emulator. They cover Room's real
+    SQL, the worker, the Compose screens and the real accelerometer.
+  - **"Release build":** proves that the release variant still builds.
+- **What am I giving up?** Several minutes per pull request. Also, the CI emulator runs API 35 while the
+  app targets API 37.
+- **What breaks?**
+  - Timing tests on shared runners, so the cost test's bound is generous: 5 µs per sample, against
+    33 ns measured.
+  - The network. The detail screen's UI test loads a real map tile. If the tile server cannot be
+    reached, the map shows its offline message, and the test, which checks the attribution, still passes.
+  - Emulators that fail to boot.
+  - Library defaults that break on newer Android. The Espresso that the Compose UI tests bring in fails
+    on API 37 (`InputManager.getInstance`); it was caught on the local API 37 emulator, not on CI's API 35.
+- **What would change my mind?** If the instrumented job grew slow or flaky, it would run only on merges
+  to `main`, with the fast gate still on every pull request. If logic moved into Android-only code, its
+  tests would move to the slow gate with it.
+
+## Lab 10, the integrated concept: why does this computation run where it runs, and what would make you move it?
+
+The on-device shake meter and its placement decision are in [`SYSTEMS.md`](SYSTEMS.md).
