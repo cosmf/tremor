@@ -1,5 +1,6 @@
 package io.github.cosmf.tremor.ui.detail
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,7 @@ fun QuakeDetailScreen(
     onCommentChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onBack: () -> Unit,
+    onMeasure: () -> Unit = {},
 ) {
     val quake = state.quake
     Scaffold(
@@ -90,7 +92,7 @@ fun QuakeDetailScreen(
             ) {
                 QuakeFacts(quake)
                 HorizontalDivider()
-                FeltReportForm(draft, onIntensitySelect, onCommentChange, onSubmit)
+                FeltReportForm(draft, onIntensitySelect, onCommentChange, onSubmit, onMeasure)
                 ReportList(state.reports)
             }
         }
@@ -120,6 +122,7 @@ private fun FeltReportForm(
     onIntensitySelect: (Intensity) -> Unit,
     onCommentChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onMeasure: () -> Unit,
 ) {
     Text("Did you feel it?", style = MaterialTheme.typography.titleMedium)
     Column(Modifier.selectableGroup()) {
@@ -150,7 +153,10 @@ private fun FeltReportForm(
         label = { Text("Comment (optional)") },
         modifier = Modifier.fillMaxWidth(),
     )
-    Button(onClick = onSubmit, enabled = draft.canSubmit) { Text("Save report") }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onSubmit, enabled = draft.canSubmit) { Text("Save report") }
+        TextButton(onClick = onMeasure) { Text("Measure with the phone") }
+    }
     Text(
         "Reports are saved on this phone first and sent when there is a connection.",
         style = MaterialTheme.typography.bodySmall,

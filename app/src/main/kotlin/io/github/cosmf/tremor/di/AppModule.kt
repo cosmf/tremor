@@ -14,6 +14,10 @@ import io.github.cosmf.tremor.data.local.TremorDatabase
 import io.github.cosmf.tremor.data.remote.EmscApi
 import io.github.cosmf.tremor.data.remote.Network
 import io.github.cosmf.tremor.data.remote.ReportApi
+import io.github.cosmf.tremor.sensing.AccelerometerSource
+import io.github.cosmf.tremor.sensing.SensorManagerAccelerometer
+import io.github.cosmf.tremor.sensing.ShakeDetector
+import io.github.cosmf.tremor.sensing.StaLtaShakeDetector
 import io.github.cosmf.tremor.sync.SyncScheduler
 import io.github.cosmf.tremor.sync.WorkManagerSyncScheduler
 import okhttp3.OkHttpClient
@@ -65,4 +69,14 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun bindSyncScheduler(impl: WorkManagerSyncScheduler): SyncScheduler
+
+    @Binds
+    abstract fun bindAccelerometer(impl: SensorManagerAccelerometer): AccelerometerSource
+
+    /**
+     * The placement decision, in one line: shake detection runs ON THE PHONE. Unscoped, so every shake
+     * meter gets its own detector. A cloud detector would be bound here instead (see SYSTEMS.md).
+     */
+    @Binds
+    abstract fun bindShakeDetector(impl: StaLtaShakeDetector): ShakeDetector
 }

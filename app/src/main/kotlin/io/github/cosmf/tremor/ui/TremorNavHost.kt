@@ -1,16 +1,21 @@
 package io.github.cosmf.tremor.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import io.github.cosmf.tremor.model.Intensity
 import io.github.cosmf.tremor.ui.detail.QuakeDetailScreen
 import io.github.cosmf.tremor.ui.detail.QuakeDetailViewModel
 import io.github.cosmf.tremor.ui.list.QuakeListScreen
 import io.github.cosmf.tremor.ui.list.QuakeListViewModel
+import io.github.cosmf.tremor.ui.meter.ShakeMeterScreen
+import io.github.cosmf.tremor.ui.meter.ShakeMeterViewModel
 import io.github.cosmf.tremor.ui.permission.NotificationPermissionBanner
 import kotlinx.serialization.Serializable
 
@@ -21,8 +26,15 @@ object QuakeListRoute
 @Serializable
 data class QuakeDetailRoute(val quakeId: String)
 
+/** The shake meter; opened from a quake's report form it carries that quake's id, from the list none. */
+@Serializable
+data class ShakeMeterRoute(val quakeId: String? = null)
+
+/** The shake meter's result for the report form, passed back through the detail entry's SavedStateHandle. */
+private const val MEASURED_INTENSITY = "measuredIntensity"
+
 /**
- * The navigation graph: list -> detail.
+ * The navigation graph: list -> detail -> shake meter, and list -> shake meter.
  *
  * Each destination gets its own ViewModel from Hilt, scoped to its back-stack entry and built with that
  * entry's SavedStateHandle, which also carries the route's arguments (the detail screen's quakeId).
@@ -42,18 +54,43 @@ fun TremorNavHost() {
                 onMinMagnitudeChange = viewModel::setMinMagnitude,
                 onRefresh = viewModel::refresh,
                 onQuakeClick = { id -> navController.navigate(QuakeDetailRoute(id)) },
+                onOpenShakeMeter = { navController.navigate(ShakeMeterRoute()) },
                 banner = { NotificationPermissionBanner() },
             )
         }
-        composable<QuakeDetailRoute> {
+        composable<QuakeDetailRoute> { entry ->
+            val quakeId = entry.toRoute<QuakeDetailRoute>().quakeId
             val viewModel: QuakeDetailViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            // A result from the shake meter: pre-select the measured intensity in the draft, once.
+            val measured by entry.savedStateHandle.getStateFlow<String?>(MEASURED_INTENSITY, null)
+                .collectAsStateWithLifecycle()
+            LaunchedEffect(measured) {
+                val name = measured ?: return@LaunchedEffect
+                Intensity.entries.firstOrNull { it.name == name }?.let(viewModel::selectIntensity)
+                entry.savedStateHandle.remove<String>(MEASURED_INTENSITY)
+            }
             QuakeDetailScreen(
                 state = state,
                 draft = viewModel.draft,
                 onIntensitySelect = viewModel::selectIntensity,
                 onCommentChange = viewModel::updateComment,
                 onSubmit = viewModel::submit,
+                onBack = { navController.popBackStack() },
+                onMeasure = { navController.navigate(ShakeMeterRoute(quakeId)) },
+            )
+        }
+        composable<ShakeMeterRoute> { entry ->
+            val forReport = entry.toRoute<ShakeMeterRoute>().quakeId != null
+            val viewModel: ShakeMeterViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            ShakeMeterScreen(
+                state = state,
+                canUseForReport = forReport,
+                onUseForReport = { intensity ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(MEASURED_INTENSITY, intensity.name)
+                    navController.popBackStack()
+                },
                 onBack = { navController.popBackStack() },
             )
         }
