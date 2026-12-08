@@ -4,6 +4,7 @@ import io.github.cosmf.tremor.data.local.FeltReportEntity
 import io.github.cosmf.tremor.data.local.QuakeEntity
 import io.github.cosmf.tremor.data.local.SyncStatusEntity
 import io.github.cosmf.tremor.data.remote.EmscFeatureDto
+import io.github.cosmf.tremor.data.remote.FeltReportDto
 import io.github.cosmf.tremor.model.FeltReport
 import io.github.cosmf.tremor.model.Intensity
 import io.github.cosmf.tremor.model.Quake
@@ -82,3 +83,13 @@ fun SyncStatusEntity?.toDomain(): SyncStatus = if (this == null) {
         lastError = lastError,
     )
 }
+
+// --- Database -> network (the outbox upload) ---
+
+fun FeltReportEntity.toDto(): FeltReportDto = FeltReportDto(
+    clientId = clientId,
+    quakeId = quakeId,
+    intensity = intensity,
+    comment = comment,
+    createdAt = Instant.ofEpochMilli(createdEpochMs).toString(),
+)

@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
  */
 object Network {
     private const val EMSC_BASE_URL = "https://www.seismicportal.eu/"
+    private const val REPORTS_BASE_URL = "https://jsonplaceholder.typicode.com/"
 
     /** Lenient JSON: the catalogue sends many fields that Tremor does not model. */
     val json = Json { ignoreUnknownKeys = true }
@@ -27,6 +28,8 @@ object Network {
     }
 
     val emscApi: EmscApi by lazy { retrofit(EMSC_BASE_URL).create(EmscApi::class.java) }
+
+    val reportApi: ReportApi by lazy { retrofit(REPORTS_BASE_URL).create(ReportApi::class.java) }
 
     private fun retrofit(baseUrl: String): Retrofit = Retrofit.Builder()
         .baseUrl(baseUrl)

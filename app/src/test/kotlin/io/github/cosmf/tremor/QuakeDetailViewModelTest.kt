@@ -22,10 +22,11 @@ class QuakeDetailViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeQuakeRepository(listOf(quake("q1", 4.1)))
+    private val scheduler = FakeSyncScheduler()
 
     @Test
     fun `shows the stored quake and its reports`() = runTest {
-        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository)
+        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository, scheduler)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         repository.submitReport("q1", Intensity.WEAK, "")
         advanceUntilIdle()
@@ -37,18 +38,18 @@ class QuakeDetailViewModelTest {
     @Test
     fun `a half-written report is restored from the SavedStateHandle after process death`() {
         val handle = SavedStateHandle()
-        val viewModel = QuakeDetailViewModel("q1", handle, repository)
+        val viewModel = QuakeDetailViewModel("q1", handle, repository, scheduler)
         viewModel.selectIntensity(Intensity.MODERATE)
         viewModel.updateComment("windows rattled")
 
         val savedValues = handle.keys().associateWith { handle.get<Any?>(it) }
-        val restored = QuakeDetailViewModel("q1", SavedStateHandle(savedValues), repository)
+        val restored = QuakeDetailViewModel("q1", SavedStateHandle(savedValues), repository, scheduler)
         assertEquals(ReportDraft(Intensity.MODERATE, "windows rattled"), restored.draft)
     }
 
     @Test
-    fun `submit stores a pending report and clears the draft`() = runTest {
-        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository)
+    fun `submit stores a pending report, clears the draft and asks for an upload`() = runTest {
+        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository, scheduler)
         viewModel.selectIntensity(Intensity.STRONG)
         viewModel.updateComment("  books fell  ")
         viewModel.submit()
@@ -59,14 +60,16 @@ class QuakeDetailViewModelTest {
         assertEquals("books fell", report.comment)
         assertEquals(UploadState.PENDING, report.uploadState)
         assertEquals(ReportDraft(), viewModel.draft)
+        assertEquals(1, scheduler.uploadRequests)
     }
 
     @Test
     fun `submit without an intensity does nothing`() = runTest {
-        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository)
+        val viewModel = QuakeDetailViewModel("q1", SavedStateHandle(), repository, scheduler)
         viewModel.updateComment("no intensity chosen")
         viewModel.submit()
         advanceUntilIdle()
         assertTrue(repository.reports.value.isEmpty())
+        assertEquals(0, scheduler.uploadRequests)
     }
 }

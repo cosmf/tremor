@@ -20,9 +20,10 @@ class OfflineFirstQuakeRepositoryTest {
 
     private val dao = FakeTremorDao()
     private val api = FakeEmscApi()
+    private val reportApi = FakeReportApi()
     private var now = NOW
     private var clientIds = 0
-    private val repository = OfflineFirstQuakeRepository(dao, api, clock = { now }, newClientId = { "client-${++clientIds}" })
+    private val repository = OfflineFirstQuakeRepository(dao, api, reportApi, clock = { now }, newClientId = { "client-${++clientIds}" })
 
     @Test
     fun `refresh writes the catalogue into the store and the observers see it`() = runTest {
@@ -95,5 +96,33 @@ class OfflineFirstQuakeRepositoryTest {
         val report = repository.observeReports("a").first().single()
         assertEquals(UploadState.PENDING, report.uploadState)
         assertTrue(report.comment == "windows rattled")
+    }
+
+    @Test
+    fun `the upload sends pending reports oldest first and marks each one sent`() = runTest {
+        repository.submitReport("a", Intensity.WEAK, "first")
+        now = NOW.plus(Duration.ofMinutes(1))
+        repository.submitReport("a", Intensity.STRONG, "second")
+
+        assertEquals(2, repository.uploadPendingReports())
+        assertEquals(listOf("first", "second"), reportApi.received.map { it.comment })
+        assertEquals(listOf("client-1", "client-2"), reportApi.received.map { it.clientId })
+        assertEquals(0, repository.observePendingReportCount().first())
+        assertTrue(repository.observeReports("a").first().all { it.uploadState == UploadState.SENT })
+    }
+
+    @Test
+    fun `when the connection drops mid-upload, the unsent reports stay pending for the next try`() = runTest {
+        repository.submitReport("a", Intensity.WEAK, "first")
+        repository.submitReport("a", Intensity.WEAK, "second")
+        reportApi.acceptBeforeFailing = 1
+
+        try {
+            repository.uploadPendingReports()
+            fail("the failure must reach the worker, so it can retry")
+        } catch (expected: java.io.IOException) {
+        }
+        assertEquals(1, repository.observePendingReportCount().first())
+        assertEquals(listOf("client-2"), dao.pendingReports().map { it.clientId })
     }
 }

@@ -51,7 +51,12 @@ fun TremorNavHost() {
         composable<QuakeDetailRoute> { entry ->
             val quakeId = entry.toRoute<QuakeDetailRoute>().quakeId
             val viewModel: QuakeDetailViewModel = viewModel {
-                QuakeDetailViewModel(quakeId, createSavedStateHandle(), AppContainer.repository)
+                QuakeDetailViewModel(
+                    quakeId = quakeId,
+                    savedStateHandle = createSavedStateHandle(),
+                    repository = AppContainer.repository,
+                    syncScheduler = AppContainer.syncScheduler,
+                )
             }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             QuakeDetailScreen(
