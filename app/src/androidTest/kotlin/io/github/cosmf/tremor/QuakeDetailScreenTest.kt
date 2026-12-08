@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -51,6 +52,14 @@ class QuakeDetailScreenTest {
                 onBack = {},
             )
         }
+    }
+
+    @Test
+    fun the_map_of_the_epicentre_credits_OpenStreetMap() {
+        render(QuakeDetailUiState(quake = quake, isLoaded = true))
+
+        rule.onNodeWithContentDescription("Map of the region around the epicentre").assertExists()
+        rule.onNodeWithText("© OpenStreetMap contributors").performScrollTo().assertIsDisplayed()
     }
 
     @Test

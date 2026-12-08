@@ -114,6 +114,7 @@ private fun QuakeFacts(quake: Quake) {
     Text("Depth: ${quake.depthKm.roundToInt()} km$depthNote")
     Text(String.format(Locale.US, "Epicentre: %.2f° N, %.2f° E", quake.latitude, quake.longitude))
     Text("Distance: ${quake.distanceFromHomeKm().roundToInt()} km from ${Home.NAME}")
+    EpicentreMap(quake.latitude, quake.longitude)
 }
 
 @Composable
