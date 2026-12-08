@@ -1,0 +1,84 @@
+# Continuous integration for Tremor (Lab 9).
+# GitHub runs this on every pull request and on every push to main. main is protected: a pull request
+# can merge only when these checks pass, so a change that breaks a test, trips lint or breaks the release
+# build cannot land. Action versions as in the course labs (verified Aug 2026).
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+# A new push to the same branch cancels the run still in progress for the old commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The fast gate: JVM unit tests and lint. No device needed; finishes in minutes.
+  unit-tests:
+    name: Unit tests and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: JVM unit tests
+        run: ./gradlew testDebugUnitTest
+      - name: Android lint
+        run: ./gradlew lintDebug
+      - name: Keep the reports when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-and-lint-reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+
+  # The slower gate: instrumented tests (Room's SQL, the sync worker, the UI) on an emulator.
+  instrumented-tests:
+    name: Instrumented tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Let the emulator use hardware acceleration (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instrumented tests on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: ./gradlew connectedDebugAndroidTest
+      - name: Keep the reports when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-reports
+          path: app/build/reports/androidTests/
+
+  # The release build differs from debug (R8, signing), so prove it still builds. Unsigned here: signing
+  # would need a keystore in encrypted repository secrets.
+  release-build:
+    name: Release build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Assemble release
+        run: ./gradlew assembleRelease
