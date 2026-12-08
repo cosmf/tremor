@@ -2,6 +2,7 @@ package io.github.cosmf.tremor
 
 import io.github.cosmf.tremor.data.InMemoryQuakeRepository
 import io.github.cosmf.tremor.data.QuakeRepository
+import io.github.cosmf.tremor.data.remote.Network
 
 /**
  * A tiny hand-wired dependency container (a service locator), built once when the app starts.
@@ -13,6 +14,6 @@ object AppContainer {
 
     fun init() {
         if (::repository.isInitialized) return
-        repository = InMemoryQuakeRepository()
+        repository = InMemoryQuakeRepository(api = Network.emscApi)
     }
 }
