@@ -10,6 +10,7 @@ import io.github.cosmf.tremor.data.QuakeRepository
 import io.github.cosmf.tremor.model.FeltReport
 import io.github.cosmf.tremor.model.Intensity
 import io.github.cosmf.tremor.model.Quake
+import io.github.cosmf.tremor.sync.SyncScheduler
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -45,6 +46,7 @@ class QuakeDetailViewModel(
     private val quakeId: String,
     private val savedStateHandle: SavedStateHandle,
     private val repository: QuakeRepository,
+    private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
 
     val uiState: StateFlow<QuakeDetailUiState> = combine(
@@ -66,13 +68,17 @@ class QuakeDetailViewModel(
 
     fun updateComment(comment: String) = updateDraft(draft.copy(comment = comment.take(MAX_COMMENT_LENGTH)))
 
-    /** Save the report on the device. The draft is cleared only once the report is stored. */
+    /**
+     * Save the report on the device, then ask for an upload. The draft is cleared only once the report
+     * is stored. The upload itself waits for a network, in the background (WorkManager).
+     */
     fun submit() {
         val intensity = draft.intensity ?: return
         val comment = draft.comment.trim()
         viewModelScope.launch {
             repository.submitReport(quakeId, intensity, comment)
             updateDraft(ReportDraft())
+            syncScheduler.requestReportUpload()
         }
     }
 

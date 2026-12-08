@@ -37,6 +37,7 @@ fun QuakeListScreen(
     onRefresh: () -> Unit,
     onQuakeClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    banner: @Composable () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -51,6 +52,7 @@ fun QuakeListScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             SyncStatusLine(state, Modifier.padding(horizontal = 16.dp))
+            banner()
             MagnitudeFilter(
                 selected = state.minMagnitude,
                 onSelect = onMinMagnitudeChange,

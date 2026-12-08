@@ -5,6 +5,7 @@ import io.github.cosmf.tremor.data.local.QuakeEntity
 import io.github.cosmf.tremor.data.local.SyncStatusEntity
 import io.github.cosmf.tremor.data.local.TremorDao
 import io.github.cosmf.tremor.data.remote.EmscApi
+import io.github.cosmf.tremor.data.remote.ReportApi
 import io.github.cosmf.tremor.data.remote.recentEvents
 import io.github.cosmf.tremor.model.FeltReport
 import io.github.cosmf.tremor.model.Intensity
@@ -25,11 +26,13 @@ import java.util.UUID
  *    with no network, and updates by itself whenever anything is written.
  *  - [refresh] only writes INTO Room. No screen ever sees a network result directly; if the network is
  *    down, the screens keep showing the last stored data plus the reason the refresh failed.
- *  - Felt reports are written to Room first (the outbox) and a refresh never deletes them.
+ *  - Felt reports are written to Room first (the outbox) and a refresh never deletes them; the sync
+ *    sends them later, so writing a report never needs the network.
  */
 class OfflineFirstQuakeRepository(
     private val dao: TremorDao,
-    private val api: EmscApi,
+    private val emscApi: EmscApi,
+    private val reportApi: ReportApi,
     private val clock: () -> Instant = Instant::now,
     private val newClientId: () -> String = { UUID.randomUUID().toString() },
 ) : QuakeRepository {
@@ -50,7 +53,7 @@ class OfflineFirstQuakeRepository(
         val now = clock()
         val lastSuccess = dao.syncStatus()?.lastSuccessEpochMs
         try {
-            val fetched = api.recentEvents(now).mapNotNull { it.toQuakeOrNull()?.toEntity(fetchedAt = now) }
+            val fetched = emscApi.recentEvents(now).mapNotNull { it.toQuakeOrNull()?.toEntity(fetchedAt = now) }
             val known = dao.quakeIds().toSet()
             dao.upsertQuakes(fetched)
             dao.deleteQuakesOlderThan(now.minus(RETENTION).toEpochMilli())
@@ -81,8 +84,21 @@ class OfflineFirstQuakeRepository(
         )
     }
 
-    /** The outbox is persisted now; sending it is Lab 7's job. */
-    override suspend fun uploadPendingReports(): Int = 0
+    /**
+     * Lab 7: drain the outbox, oldest first. Each report is marked SENT only after the server accepted
+     * it; if an upload fails, the exception stops the loop and that report (and every later one) stays
+     * PENDING for the next attempt. Delivery is at-least-once: if the answer is lost after the server
+     * stored a report, the retry sends it again, and the client id lets the server drop the duplicate.
+     */
+    override suspend fun uploadPendingReports(): Int {
+        var sent = 0
+        for (report in dao.pendingReports()) {
+            reportApi.submit(report.toDto())
+            dao.markReportSent(report.id, clock().toEpochMilli())
+            sent++
+        }
+        return sent
+    }
 
     companion object {
         /** How long earthquakes stay in the cache: twice the window the catalogue is asked for. */

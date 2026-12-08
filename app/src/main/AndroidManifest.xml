@@ -4,6 +4,11 @@
     <!-- The catalogue is fetched over HTTPS: a normal, install-time permission (no runtime prompt). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- A quiet "synced" notification when the background sync finishes. A RUNTIME permission on
+         Android 13 (API 33)+, requested from the list screen with a rationale; below 33 it is
+         granted at install time. Tremor works fully without it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".TremorApplication"
         android:allowBackup="true"

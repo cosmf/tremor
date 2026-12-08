@@ -9,6 +9,11 @@ import io.github.cosmf.tremor.data.remote.EmscApi
 import io.github.cosmf.tremor.data.remote.EmscEventsDto
 import io.github.cosmf.tremor.data.remote.EmscFeatureDto
 import io.github.cosmf.tremor.data.remote.EmscPropertiesDto
+import io.github.cosmf.tremor.data.remote.FeltReportDto
+import io.github.cosmf.tremor.data.remote.ReportApi
+import io.github.cosmf.tremor.data.remote.ReportReceiptDto
+import io.github.cosmf.tremor.sync.SyncScheduler
+import java.io.IOException
 import io.github.cosmf.tremor.model.FeltReport
 import io.github.cosmf.tremor.model.Intensity
 import io.github.cosmf.tremor.model.Quake
@@ -187,4 +192,23 @@ class FakeTremorDao : TremorDao {
     override suspend fun upsertSyncStatus(status: SyncStatusEntity) {
         sync.value = status
     }
+}
+
+/** A fake report collector: records what was sent; fails every upload after [acceptBeforeFailing]. */
+class FakeReportApi(var acceptBeforeFailing: Int = Int.MAX_VALUE) : ReportApi {
+    val received = mutableListOf<FeltReportDto>()
+
+    override suspend fun submit(report: FeltReportDto): ReportReceiptDto {
+        if (received.size >= acceptBeforeFailing) throw IOException("connection lost")
+        received += report
+        return ReportReceiptDto(id = received.size)
+    }
+}
+
+/** Counts what the ViewModels asked the background scheduler to do. */
+class FakeSyncScheduler : SyncScheduler {
+    var periodicSyncs = 0
+    var uploadRequests = 0
+    override fun schedulePeriodicSync() { periodicSyncs++ }
+    override fun requestReportUpload() { uploadRequests++ }
 }
