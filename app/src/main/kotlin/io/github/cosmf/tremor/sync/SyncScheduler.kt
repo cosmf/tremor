@@ -1,5 +1,8 @@
 package io.github.cosmf.tremor.sync
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -28,7 +31,13 @@ interface SyncScheduler {
  * sync waits for a network AND a battery that is not low; a felt report is small and precious, so its
  * upload only waits for a network.
  */
-class WorkManagerSyncScheduler(private val workManager: WorkManager) : SyncScheduler {
+class WorkManagerSyncScheduler @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : SyncScheduler {
+
+    // Looked up when used, not when injected: TremorApplication receives this scheduler while Hilt is
+    // still injecting it, before WorkManager can be configured with the HiltWorkerFactory.
+    private val workManager: WorkManager get() = WorkManager.getInstance(context)
 
     override fun schedulePeriodicSync() {
         val request = PeriodicWorkRequestBuilder<SyncWorker>(

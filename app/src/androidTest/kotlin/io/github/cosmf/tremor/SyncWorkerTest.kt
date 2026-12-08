@@ -5,9 +5,12 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import io.github.cosmf.tremor.data.OfflineFirstQuakeRepository
+import io.github.cosmf.tremor.data.QuakeRepository
 import io.github.cosmf.tremor.data.local.TremorDatabase
 import io.github.cosmf.tremor.data.remote.EmscApi
 import io.github.cosmf.tremor.data.remote.EmscEventsDto
@@ -31,8 +34,9 @@ import java.time.Instant
 
 /**
  * INSTRUMENTED test of the worker: WorkManager's TestListenableWorkerBuilder runs doWork() directly
- * (no scheduling, no waiting). The repository is swapped for one over an in-memory Room database and
- * fake remotes, so the test is fast and needs no network.
+ * (no scheduling, no waiting). Since Lab 8 the repository is a constructor dependency, so the test builds
+ * the worker with a WorkerFactory (what HiltWorkerFactory does in the app) that passes in a repository
+ * over an in-memory Room database and fake remotes: fast, and no network needed.
  * Run: ./gradlew connectedDebugAndroidTest
  */
 @RunWith(AndroidJUnit4::class)
@@ -67,14 +71,27 @@ class SyncWorkerTest {
         }
     }
 
-    private fun useRepository(online: Boolean) = OfflineFirstQuakeRepository(db.dao(), FakeCatalogue(online), FakeCollector(online))
-        .also { AppContainer.repository = it }
+    private fun repository(online: Boolean) =
+        OfflineFirstQuakeRepository(db.dao(), FakeCatalogue(online), FakeCollector(online))
+
+    private fun workerFor(repository: QuakeRepository, uploadOnly: Boolean = false): SyncWorker =
+        TestListenableWorkerBuilder<SyncWorker>(context)
+            .setInputData(workDataOf(SyncWorker.KEY_UPLOAD_ONLY to uploadOnly))
+            .setWorkerFactory(object : WorkerFactory() {
+                override fun createWorker(
+                    appContext: Context,
+                    workerClassName: String,
+                    workerParameters: WorkerParameters,
+                ) = SyncWorker(appContext, workerParameters, repository)
+            })
+            .build()
 
     @Test
     fun a_sync_sends_the_outbox_and_refreshes_the_store() = runBlocking {
-        useRepository(online = true).submitReport("q1", Intensity.WEAK, "")
+        val repository = repository(online = true)
+        repository.submitReport("q1", Intensity.WEAK, "")
 
-        val result = TestListenableWorkerBuilder<SyncWorker>(context).build().doWork()
+        val result = workerFor(repository).doWork()
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(0, db.dao().pendingReports().size)
@@ -83,9 +100,10 @@ class SyncWorkerTest {
 
     @Test
     fun with_no_network_the_sync_asks_for_a_retry_and_keeps_the_report() = runBlocking {
-        useRepository(online = false).submitReport("q1", Intensity.WEAK, "")
+        val repository = repository(online = false)
+        repository.submitReport("q1", Intensity.WEAK, "")
 
-        val result = TestListenableWorkerBuilder<SyncWorker>(context).build().doWork()
+        val result = workerFor(repository).doWork()
 
         assertEquals(ListenableWorker.Result.retry(), result)
         assertEquals(1, db.dao().pendingReports().size)
@@ -93,12 +111,10 @@ class SyncWorkerTest {
 
     @Test
     fun an_upload_only_run_does_not_touch_the_catalogue() = runBlocking {
-        useRepository(online = true).submitReport("q1", Intensity.WEAK, "")
+        val repository = repository(online = true)
+        repository.submitReport("q1", Intensity.WEAK, "")
 
-        val worker = TestListenableWorkerBuilder<SyncWorker>(context)
-            .setInputData(workDataOf(SyncWorker.KEY_UPLOAD_ONLY to true))
-            .build()
-        val result = worker.doWork()
+        val result = workerFor(repository, uploadOnly = true).doWork()
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(0, db.dao().pendingReports().size)

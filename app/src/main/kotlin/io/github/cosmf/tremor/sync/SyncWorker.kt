@@ -1,10 +1,13 @@
 package io.github.cosmf.tremor.sync
 
+import androidx.hilt.work.HiltWorker
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import io.github.cosmf.tremor.data.QuakeRepository
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import io.github.cosmf.tremor.AppContainer
 import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import java.io.IOException
@@ -15,12 +18,18 @@ import java.io.IOException
  * collector does not stop the refresh, and the other way round.
  *
  * It never talks to the UI: it writes into Room, and the screens, which observe Room, update by
- * themselves. The repository comes from the app's container, exactly as the ViewModels get it.
+ * themselves. Lab 8: WorkManager builds the worker, so it cannot pass the repository in; with
+ * @HiltWorker and @AssistedInject, WorkManager supplies the Context and parameters (the "assisted"
+ * arguments) and Hilt the repository, through the HiltWorkerFactory set up in TremorApplication.
  */
-class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+@HiltWorker
+class SyncWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val repository: QuakeRepository,
+) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val repository = AppContainer.repository
         val uploadOnly = inputData.getBoolean(KEY_UPLOAD_ONLY, false)
         var failure: Exception? = null
 

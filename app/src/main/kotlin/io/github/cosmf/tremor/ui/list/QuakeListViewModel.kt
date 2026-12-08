@@ -1,5 +1,7 @@
 package io.github.cosmf.tremor.ui.list
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,7 +38,8 @@ data class QuakeListUiState(
  * death; the in-flight refresh flag is transient and is not saved.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class QuakeListViewModel(
+@HiltViewModel
+class QuakeListViewModel @Inject constructor(
     private val repository: QuakeRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
