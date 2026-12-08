@@ -74,4 +74,11 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.work.testing)
+    // Compose UI tests (the top of the testing pyramid): render the real screens on a device or emulator.
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    // The Espresso that ui-test-junit4 brings in by default calls InputManager.getInstance(), which newer
+    // Android versions removed (NoSuchMethodException on API 37); 3.7.0 matches androidx.test runner 1.7.0.
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
