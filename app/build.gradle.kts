@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.cosmf.tremor"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.2-m2"
+        versionCode = 3
+        versionName = "0.3-m3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
