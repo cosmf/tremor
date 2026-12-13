@@ -5,7 +5,7 @@ it" reports that work without a connection, and a shake meter that measures shak
 Built for the Mobile Computing project (MSc Parallel and Distributed Computer Systems, University
 POLITEHNICA of Bucharest, 2026-2027).
 
-**Author:** Cosmin-Mihai Florescu (individual project).
+**Authors:** Cosmin-Mihai Florescu and Mihai Brezniceanu (team of two).
 
 ## Status: M3, the final submission (tag `m3`)
 
@@ -39,12 +39,12 @@ What Tremor does:
 |---|---|---|---|
 | Architecture | Cosmin-Mihai Florescu | 4 | `ui/` (ViewModels, stateless screens, navigation), `data/QuakeRepository.kt` |
 | Networking | Cosmin-Mihai Florescu | 5 | `data/remote/` (Retrofit APIs, DTOs, the HTTP client), `data/Errors.kt`, `ui/detail/EpicentreMap.kt` (Coil) |
-| Persistence | Cosmin-Mihai Florescu | 6 | `data/local/` (Room), `data/OfflineFirstQuakeRepository.kt`, `data/Mappers.kt` |
+| Persistence and sync | Mihai Brezniceanu | 6-7 | `data/local/` (Room), `data/OfflineFirstQuakeRepository.kt`, `data/Mappers.kt`, `sync/` (WorkManager), `ui/permission/` |
 | DI and testing | Cosmin-Mihai Florescu | 8-9 | `di/` (Hilt modules), `app/src/test/`, `app/src/androidTest/`, `.github/workflows/ci.yml` |
 | Integrated concept | Cosmin-Mihai Florescu | 10 | `sensing/` (accelerometer, detector, intensity), `ui/meter/`, [`SYSTEMS.md`](SYSTEMS.md) |
 
-Tremor is an individual project, so all five areas are mine, and so is the Lab 7 sync (`sync/`,
-`ui/permission/`). I answer for all of them in the defence.
+Tremor is a team of two. Mihai Brezniceanu owns persistence and the Lab 7 sync; Cosmin-Mihai Florescu
+owns the other four areas. Each owner answers for their areas in the defence.
 
 ## Architecture
 
@@ -176,8 +176,9 @@ history shows every step:
   `SYSTEMS.md`, the decisions and the AI log).
 
 The tags `m2` and `m3` mark `main` after each milestone's last merge. The CI workflow was merged first, so
-every later M3 pull request had to pass it. This is a solo project, so there is no teammate to review the
-pull requests: I reviewed and merged my own.
+every later M3 pull request had to pass it. Until 13 December the repository had one
+collaborator, so pull requests #1-#12 were merged by their author without a teammate's review. Mihai
+Brezniceanu joined on 13 December; since then the other team member reviews every pull request.
 
 ## Known limits
 
