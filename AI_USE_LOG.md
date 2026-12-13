@@ -1,6 +1,6 @@
 # AI-use log
 
-Append-only. One section per team member; Tremor is an individual project, so there is one section.
+Append-only. One section per team member: Cosmin-Mihai Florescu and Mihai Brezniceanu.
 
 ## Cosmin-Mihai Florescu
 
@@ -99,3 +99,8 @@ tool in this project could tell me is whether the final detector is right for a 
 are synthetic, and no recording of a real one has been played through it, so its thresholds are reasoned,
 not validated. That is the honest limit of what Tremor says about intensity, and why the user confirms it.
 The next test would be a strong-motion record of a Vrancea earthquake.
+
+## Mihai Brezniceanu
+
+_Mihai writes this section himself, in his own commit: where he used AI in his area (persistence and the
+Lab 7 sync) and where he had to step in._
